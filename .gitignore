@@ -16,3 +16,9 @@ config.py
 # Local development files
 .vscode/
 .DS_Store
+
+static/uploads/
+
+static/uploads/
+
+static/uploads/
