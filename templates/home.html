@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="banner">
+    <div class="banner-text">
+        <h1>Welcome to <span>CIVORA!</span></h1>
+        <p>Report issues. Raise your voice. Help build a better community.</p>
+    </div>
+    <p class="script">Together<br>for a better tomorrow</p>
+</section>
+
+<section class="stats">
+    <div class="stat tone-violet"><span class="stat-ic">{{ icon('megaphone', 'ic-lg') }}</span><div><span class="stat-l">Total Issues</span><strong>{{ stats.total }}</strong></div></div>
+    <div class="stat tone-blue"><span class="stat-ic">{{ icon('clock', 'ic-lg') }}</span><div><span class="stat-l">Pending</span><strong>{{ stats.pending }}</strong></div></div>
+    <div class="stat tone-amber"><span class="stat-ic">{{ icon('gear', 'ic-lg') }}</span><div><span class="stat-l">In Progress</span><strong>{{ stats.in_progress }}</strong></div></div>
+    <div class="stat tone-green"><span class="stat-ic">{{ icon('check', 'ic-lg') }}</span><div><span class="stat-l">Resolved</span><strong>{{ stats.resolved }}</strong></div></div>
+</section>
+
+<div class="cols">
+    <section class="card">
+        <div class="card-head">
+            <h2>{{ icon('megaphone') }}Recent Issues</h2>
+            <a href="{{ url_for('suggestions') }}">View All {{ icon('arrow', 'ic-sm') }}</a>
+        </div>
+        {% for s in recent %}{% include "_issue_row.html" %}
+        {% else %}<div class="empty">No issues yet. Be the first to report one.</div>{% endfor %}
+    </section>
+
+    <aside class="side-col">
+        <section class="cta">
+            <h2>{{ icon('pen') }}Submit a New Issue</h2>
+            <p>Let us know what needs attention!</p>
+            <a class="btn btn-white" href="{{ url_for('submit') }}">Report Now {{ icon('arrow', 'ic-sm') }}</a>
+            <svg class="clip" viewBox="0 0 90 110" aria-hidden="true"><rect x="10" y="14" width="64" height="84" rx="10" fill="#fff" opacity=".92"/><rect x="28" y="6" width="28" height="14" rx="5" fill="#ffb830"/><g stroke="#6a4bff" stroke-width="5" stroke-linecap="round"><path d="M24 40h8M38 40h22M24 58h8M38 58h22M24 76h8M38 76h22"/></g></svg>
+        </section>
+        <section class="card">
+            <h2 class="plain">Issue Categories</h2>
+            <div class="tiles">
+                {% for c in TILES %}
+                <a class="tile tone-{{ CATEGORY_META[c][1] }}" href="{{ url_for('suggestions', category=c) }}">
+                    {{ icon(CATEGORY_META[c][0], 'ic-lg') }}<span>{{ c }}</span>
+                </a>
+                {% endfor %}
+            </div>
+        </section>
+    </aside>
+</div>
+{% endblock %}

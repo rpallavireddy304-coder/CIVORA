@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <h2>Admin Dashboard</h2>
+    <a class="btn btn-sm" href="{{ url_for('accountability') }}">Public accountability board</a>
+</div>
+
+<section class="stats">
+    <div class="stat tone-violet"><span class="stat-ic">{{ icon('megaphone', 'ic-lg') }}</span><div><span class="stat-l">All issues</span><strong>{{ counts.total }}</strong></div></div>
+    <div class="stat tone-blue"><span class="stat-ic">{{ icon('clock', 'ic-lg') }}</span><div><span class="stat-l">Needs action</span><strong>{{ counts.pending }}</strong></div></div>
+    <div class="stat tone-rose"><span class="stat-ic">{{ icon('alert', 'ic-lg') }}</span><div><span class="stat-l">Overdue</span><strong>{{ counts.overdue }}</strong></div></div>
+    <div class="stat tone-amber"><span class="stat-ic">{{ icon('users', 'ic-lg') }}</span><div><span class="stat-l">Disputed fixes</span><strong>{{ counts.disputed }}</strong></div></div>
+</section>
+
+<div class="chips">
+    <a class="chip {{ 'on' if not status }}" href="{{ url_for('admin_dashboard') }}">All</a>
+    {% for st in STATUSES %}<a class="chip {{ 'on' if status == st }}" href="{{ url_for('admin_dashboard', status=st) }}">{{ STATUS_LABEL[st] }}</a>{% endfor %}
+</div>
+
+<section class="card">
+    <div class="tablewrap">
+        <table class="grid">
+            <thead>
+                <tr><th>Priority</th><th>Issue</th><th>Votes</th><th>Danger</th><th>Status</th><th>Residents say</th><th>Update status</th></tr>
+            </thead>
+            <tbody>
+            {% for s in rows %}
+                <tr>
+                    <td><strong>{{ s.priority }}</strong><br><small>{{ s.priority_label }}</small></td>
+                    <td>
+                        <a href="{{ url_for('suggestion_details', sid=s.suggestion_id) }}"><strong>{{ s.title }}</strong></a>
+                        <div class="meta"><span>{{ s.location }}</span><span>{{ s.created_at|timeago }}</span></div>
+                    </td>
+                    <td>{{ s.votes }}</td>
+                    <td><span class="dg d{{ s.danger_level }}">{{ DANGER[s.danger_level] }}</span></td>
+                    <td>
+                        <span class="pill st-{{ s.status|lower|replace(' ', '-') }}">{{ STATUS_LABEL[s.status] }}</span>
+                        {% if s.overdue %}<span class="pill od">Overdue</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if s.status == 'Resolved' %}
+                            {{ s.fixed_n }} fixed, {{ s.notfixed_n }} not fixed
+                            {% if s.notfixed_n > s.fixed_n %}<br><span class="pill od">Disputed</span>{% endif %}
+                        {% else %}<span class="muted">Waiting for a fix</span>{% endif %}
+                    </td>
+                    <td>
+                        <form class="inline" method="POST" action="{{ url_for('admin_status', sid=s.suggestion_id) }}">
+                            <select name="status" aria-label="New status">
+                                {% for st in STATUSES %}<option value="{{ st }}" {{ 'selected' if st == s.status }}>{{ STATUS_LABEL[st] }}</option>{% endfor %}
+                            </select>
+                            <button type="submit">Update</button>
+                        </form>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="7" class="empty-cell">No issues in this view.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

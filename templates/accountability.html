@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h2>Accountability Board</h2></div>
+<p class="sub board-sub">How quickly and how well reported issues are handled. Anyone can see this page.</p>
+
+<section class="stats">
+    <div class="stat tone-violet"><span class="stat-ic">{{ icon('clock', 'ic-lg') }}</span><div><span class="stat-l">Avg first reply</span><strong class="sm">{{ avg_reply }}</strong></div></div>
+    <div class="stat tone-green"><span class="stat-ic">{{ icon('check', 'ic-lg') }}</span><div><span class="stat-l">Resolved</span><strong>{{ pct }}%</strong></div></div>
+    <div class="stat tone-rose"><span class="stat-ic">{{ icon('alert', 'ic-lg') }}</span><div><span class="stat-l">Overdue</span><strong>{{ overdue }}</strong></div></div>
+    <div class="stat tone-amber"><span class="stat-ic">{{ icon('users', 'ic-lg') }}</span><div><span class="stat-l">Disputed fixes</span><strong>{{ disputed }}</strong></div></div>
+</section>
+
+<section class="card">
+    <h2 class="plain">By category</h2>
+    <div class="tablewrap">
+        <table class="grid">
+            <thead><tr><th>Category</th><th>Reported</th><th>Pending</th><th>Resolved</th></tr></thead>
+            <tbody>
+            {% for c in cats %}
+                <tr><td>{{ c.category }}</td><td>{{ c.total }}</td><td>{{ c.pending }}</td><td>{{ c.resolved }}</td></tr>
+            {% else %}
+                <tr><td colspan="4" class="empty-cell">No issues reported yet.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="note-line">Overdue means an open issue nobody has touched for {{ overdue_days }} or more days. Disputed means more residents said "still not fixed" than "fixed" after it was marked resolved.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,260 @@
+
+{% extends "base.html" %}
+{% block content %}
+
+<div class="panel wide">
+
+    <h2>{{ s.title }}</h2>
+
+    <div class="meta">
+        <span>{{ icon('pin', 'ic-sm') }}{{ s.location }}</span>
+        <span>{{ s.category }}</span>
+        <span>Reported by {{ s.author }}</span>
+        <span>{{ s.created_at|timeago }}</span>
+    </div>
+
+    <p class="chips-row">
+        <span class="pill st-{{ s.status|lower|replace(' ', '-') }}">
+            {{ STATUS_LABEL[s.status] }}
+        </span>
+
+        {% if s.overdue %}
+            <span class="pill od">Overdue</span>
+        {% endif %}
+
+        <span class="pill pr">{{ s.priority_label }} priority</span>
+        <span class="dg d{{ s.danger_level }}">
+            {{ DANGER[s.danger_level] }} danger
+        </span>
+    </p>
+
+    <p class="desc">{{ s.description }}</p>
+
+    {% if s.photo %}
+        <img
+            src="{{ url_for('static', filename='uploads/' ~ s.photo) }}"
+            alt="Photo of the reported problem"
+            class="photo"
+        >
+    {% endif %}
+
+
+    <!-- ISSUE LOCATION MAP -->
+    {% if s.latitude is not none and s.longitude is not none %}
+
+        <h3 class="subhead">📍 Issue location</h3>
+
+        <p class="sub">
+            Map showing where this problem was reported.
+        </p>
+
+        <div
+            id="detailsMap"
+            style="
+                width:100%;
+                height:320px;
+                border-radius:12px;
+                margin:12px 0 20px;
+                z-index:1;
+            "
+        ></div>
+
+        <p class="sub">
+            Coordinates: {{ s.latitude }}, {{ s.longitude }}
+        </p>
+
+        <link
+            rel="stylesheet"
+            href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        >
+
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+        <script>
+        document.addEventListener("DOMContentLoaded", function () {
+
+            const lat = Number("{{ s.latitude }}");
+            const lng = Number("{{ s.longitude }}");
+
+            if (
+                !Number.isFinite(lat) ||
+                !Number.isFinite(lng) ||
+                lat < -90 || lat > 90 ||
+                lng < -180 || lng > 180 ||
+                typeof L === "undefined"
+            ) {
+                return;
+            }
+
+            const map = L.map("detailsMap").setView(
+                [lat, lng],
+                16
+            );
+
+            L.tileLayer(
+                "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+                {
+                    attribution: '&copy; OpenStreetMap contributors',
+                    maxZoom: 19
+                }
+            ).addTo(map);
+
+            L.marker([lat, lng])
+                .addTo(map)
+                .bindPopup("Reported issue location")
+                .openPopup();
+
+            setTimeout(function () {
+                map.invalidateSize();
+            }, 200);
+
+        });
+        </script>
+
+    {% else %}
+
+        <p class="sub">
+            📍 No map location was provided for this report.
+        </p>
+
+    {% endif %}
+
+
+    <!-- VOTING -->
+    <div class="vote-line">
+
+        {% if s.voted %}
+
+            <div class="upvote">
+                <button class="on" disabled>
+                    {{ icon('chevup') }}
+                    <b>{{ s.votes }}</b>
+                </button>
+            </div>
+
+            <span class="label">You voted</span>
+
+        {% else %}
+
+            <form
+                class="upvote"
+                method="POST"
+                action="{{ url_for('vote', sid=s.suggestion_id) }}"
+            >
+                <button type="submit">
+                    {{ icon('chevup') }}
+                    <b>{{ s.votes }}</b>
+                </button>
+            </form>
+
+            <span class="label">Vote for this issue</span>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- RESOLUTION FEEDBACK -->
+    {% if s.status == 'Resolved' %}
+
+    <div class="verify">
+
+        <h3>Is this really fixed?</h3>
+
+        <p class="sub">
+            Residents verify the fix.
+            {{ s.fixed_n }} said fixed,
+            {{ s.notfixed_n }} said still not fixed.
+        </p>
+
+        {% if not session.user_id %}
+
+            <p class="sub">
+                <a href="{{ url_for('login') }}">Log in</a>
+                to share your answer.
+            </p>
+
+        {% elif s.my_feedback %}
+
+            <p>
+                You answered:
+                <strong>{{ s.my_feedback }}</strong>
+            </p>
+
+        {% else %}
+
+            <form
+                method="POST"
+                action="{{ url_for('feedback', sid=s.suggestion_id) }}"
+            >
+
+                <input
+                    type="text"
+                    name="comment"
+                    maxlength="300"
+                    placeholder="Add a comment (optional)"
+                >
+
+                <div class="fb-btns">
+
+                    <button
+                        type="submit"
+                        name="response"
+                        value="Fixed"
+                    >
+                        Yes, it's fixed
+                    </button>
+
+                    <button
+                        type="submit"
+                        name="response"
+                        value="Still not fixed"
+                        class="danger"
+                    >
+                        Still not fixed
+                    </button>
+
+                </div>
+
+            </form>
+
+        {% endif %}
+
+    </div>
+
+    {% endif %}
+
+
+    <!-- STATUS HISTORY -->
+    {% if history %}
+
+    <h3 class="subhead">Status history</h3>
+
+    <ul class="timeline">
+
+        {% for h in history %}
+
+        <li>
+            {{ STATUS_LABEL[h.old_status] }}
+            to
+            {{ STATUS_LABEL[h.new_status] }}
+            by {{ h.admin }},
+            {{ h.updated_at|timeago }}
+        </li>
+
+        {% endfor %}
+
+    </ul>
+
+    {% endif %}
+
+
+    <p class="alt">
+        <a href="{{ url_for('suggestions') }}">
+            Back to the community feed
+        </a>
+    </p>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,105 @@
+
+{% set meta = CATEGORY_META.get(s.category, ('dots', 'slate')) %}
+
+<article class="issue">
+
+    <a class="thumb" href="{{ url_for('suggestion_details', sid=s.suggestion_id) }}">
+        {% if s.photo %}
+            <img src="{{ url_for('static', filename='uploads/' ~ s.photo) }}" alt="">
+        {% else %}
+            <span class="ph tone-{{ meta[1] }}">
+                {{ icon(meta[0], 'ic-lg') }}
+            </span>
+        {% endif %}
+    </a>
+
+    <div class="issue-body">
+
+        <a class="issue-title" href="{{ url_for('suggestion_details', sid=s.suggestion_id) }}">
+            <h3>{{ s.title }}</h3>
+        </a>
+
+        <p>{{ s.description }}</p>
+
+        <div class="meta">
+            <span>{{ icon('pin', 'ic-sm') }}{{ s.location }}</span>
+            <span>{{ icon('calendar', 'ic-sm') }}{{ s.created_at|timeago }}</span>
+            <span class="dg d{{ s.danger_level }}">
+                {{ icon('shield', 'ic-sm') }}{{ DANGER[s.danger_level] }} danger
+            </span>
+        </div>
+
+        {% if show_delete|default(false) %}
+            <form class="del-form"
+                  method="POST"
+                  action="{{ url_for('delete_suggestion', sid=s.suggestion_id) }}"
+                  onsubmit="return confirm('Delete this post permanently? This cannot be undone.');">
+
+                <button type="submit" class="btn-del">
+                    {{ icon('trash', 'ic-sm') }}Delete
+                </button>
+            </form>
+        {% endif %}
+
+    </div>
+
+    <div class="pills">
+
+        <span class="pill st-{{ s.status|lower|replace(' ', '-') }}">
+            {{ STATUS_LABEL[s.status] }}
+        </span>
+
+        {% if s.overdue %}
+            <span class="pill od">Overdue</span>
+        {% endif %}
+
+    </div>
+
+    <div class="upvote">
+
+        {% if not session.get('user_id') %}
+
+            <a class="login-vote"
+               href="{{ url_for('login') }}"
+               title="Log in to vote">
+                <span>
+                    {{ icon('chevup') }}<b>{{ s.votes }}</b>
+                </span>
+            </a>
+
+        {% elif session.get('role') == 'admin' %}
+
+            <button type="button"
+                    disabled
+                    title="Admins cannot vote">
+                {{ icon('chevup') }}<b>{{ s.votes }}</b>
+            </button>
+
+        {% elif s.voted %}
+
+            <button class="on"
+                    type="button"
+                    disabled
+                    aria-label="You voted">
+                {{ icon('chevup') }}<b>{{ s.votes }}</b>
+            </button>
+
+        {% else %}
+
+            <form method="POST"
+                  action="{{ url_for('vote', sid=s.suggestion_id) }}">
+
+                <input type="hidden" name="go" value="list">
+
+                <button type="submit"
+                        aria-label="Vote for this issue">
+                    {{ icon('chevup') }}<b>{{ s.votes }}</b>
+                </button>
+
+            </form>
+
+        {% endif %}
+
+    </div>
+
+</article>

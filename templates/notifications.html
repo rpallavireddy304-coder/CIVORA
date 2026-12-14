@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h2>Notifications</h2></div>
+<section class="card">
+    {% for n in notes %}
+    <a class="note {{ '' if n.is_read else 'new' }}" href="{{ url_for('suggestion_details', sid=n.suggestion_id) }}">
+        <strong>{{ n.title }}</strong><span>{{ n.message }}</span><small>{{ n.created_at|timeago }}</small>
+    </a>
+    {% else %}<div class="empty">Nothing yet. You'll see updates here when the status of your issues changes.</div>{% endfor %}
+</section>
+{% endblock %}

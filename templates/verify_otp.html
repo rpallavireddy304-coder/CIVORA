@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel">
+    <h2>Check your email</h2>
+    <p class="sub">We sent a 6-digit code to {{ email }}. It expires in 10 minutes.</p>
+    {% if dev_otp %}
+    <div class="flash">Dev mode: your code is <strong>{{ dev_otp }}</strong></div>
+    {% endif %}
+    <form method="POST" class="form">
+        <label for="otp">Verification code</label>
+        <input id="otp" type="text" name="otp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" required>
+        <button type="submit">Verify and create account</button>
+    </form>
+    <p class="alt"><a href="{{ url_for('register') }}">Start over</a></p>
+</div>
+{% endblock %}

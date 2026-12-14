@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel">
+    <h2>Create your account</h2>
+    <p class="sub">Join your neighbours on CIVORA.</p>
+    <form method="POST" class="form">
+        <span class="fieldlabel">I am a</span>
+        <div class="roles">
+            <label class="role"><input type="radio" name="account_type" value="resident" checked><span>Resident</span></label>
+            <label class="role"><input type="radio" name="account_type" value="admin"><span>Admin</span></label>
+        </div>
+
+        <label for="name">Name</label>
+        <input id="name" type="text" name="name" required>
+        <label for="email">Email</label>
+        <input id="email" type="email" name="email" required>
+        <label for="password">Password (8+ characters with uppercase, lowercase, a number and a special character)</label>
+        <input id="password" type="password" name="password" required>
+
+        <div id="admin-code-box" hidden>
+            <label for="admin_code">Admin invite code</label>
+            <input id="admin_code" type="password" name="admin_code" autocomplete="off">
+        </div>
+
+        <button type="submit">Create account</button>
+    </form>
+    <p class="alt">Already registered? <a href="{{ url_for('login') }}">Log in</a></p>
+</div>
+
+<script>
+    const box = document.getElementById("admin-code-box");
+    const codeInput = document.getElementById("admin_code");
+    function sync() {
+        const isAdmin = document.querySelector('input[name="account_type"]:checked').value === "admin";
+        box.hidden = !isAdmin;
+        codeInput.required = isAdmin;
+    }
+    document.querySelectorAll('input[name="account_type"]').forEach(r => r.addEventListener("change", sync));
+    sync();
+</script>
+{% endblock %}

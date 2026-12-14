@@ -1,0 +1,18 @@
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Private credentials
+config.py
+.env
+
+# Local database files and backups
+*.db
+*.sqlite3
+
+# Local development files
+.vscode/
+.DS_Store

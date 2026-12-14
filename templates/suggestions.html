@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <h2>{{ title }}{% if category %} <small>{{ category }}</small>{% endif %}</h2>
+    <a class="btn" href="{{ url_for('submit') }}">Report an issue</a>
+</div>
+{% if title == 'Community Feed' %}
+<div class="chips">
+    <a class="chip {{ 'on' if not category }}" href="{{ url_for('suggestions') }}">All</a>
+    {% for c in CATEGORY_META %}<a class="chip {{ 'on' if category == c }}" href="{{ url_for('suggestions', category=c) }}">{{ c }}</a>{% endfor %}
+</div>
+{% endif %}
+<section class="card">
+    {% for s in suggestions %}{% include "_issue_row.html" %}
+    {% else %}<div class="empty">Nothing here yet. <a href="{{ url_for('submit') }}">Report an issue</a></div>{% endfor %}
+</section>
+{% endblock %}
