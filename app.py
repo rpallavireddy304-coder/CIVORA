@@ -1,3 +1,4 @@
+
 import os
 import uuid
 import hmac
@@ -15,10 +16,29 @@ from flask import (
 from werkzeug.security import generate_password_hash, check_password_hash
 import mysql.connector
 
-from config import (
-    DB_CONFIG, SECRET_KEY, ADMIN_INVITE_CODE,
-    EMAIL_ADDRESS, EMAIL_APP_PASSWORD
-)
+try:
+    from config import (
+        DB_CONFIG, SECRET_KEY, ADMIN_INVITE_CODE,
+        EMAIL_ADDRESS, EMAIL_APP_PASSWORD
+    )
+
+except ModuleNotFoundError as e:
+    if e.name != "config":
+        raise
+
+    DB_CONFIG = {
+        "host": os.environ["DB_HOST"],
+        "user": os.environ["DB_USER"],
+        "password": os.environ["DB_PASSWORD"],
+        "database": os.environ["DB_NAME"],
+        "port": int(os.environ.get("DB_PORT", "3306"))
+    }
+
+    SECRET_KEY = os.environ["SECRET_KEY"]
+    ADMIN_INVITE_CODE = os.environ.get("ADMIN_INVITE_CODE", "")
+    EMAIL_ADDRESS = os.environ.get("EMAIL_ADDRESS", "")
+    EMAIL_APP_PASSWORD = os.environ.get("EMAIL_APP_PASSWORD", "")
+
 from services.duplicate_detection import find_similar
 from services.priority_ranking import (
     priority_score, priority_label, is_overdue, OVERDUE_DAYS
