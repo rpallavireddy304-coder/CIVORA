@@ -26,16 +26,16 @@ except ModuleNotFoundError as e:
     if e.name != "config":
         raise
 
-   DB_CONFIG = {
-    "host": os.environ["DB_HOST"],
-    "user": os.environ["DB_USER"],
-    "password": os.environ["DB_PASSWORD"],
-    "database": os.environ["DB_NAME"],
-    "port": int(os.environ.get("DB_PORT", "4000")),
-    "ssl_ca": os.path.join(os.path.dirname(__file__), "tidb-ca.pem"),
-    "ssl_verify_cert": True,
-    "ssl_verify_identity": True
-}
+    DB_CONFIG = {
+        "host": os.environ["DB_HOST"],
+        "user": os.environ["DB_USER"],
+        "password": os.environ["DB_PASSWORD"],
+        "database": os.environ["DB_NAME"],
+        "port": int(os.environ.get("DB_PORT", "4000")),
+        "ssl_ca": os.path.join(os.path.dirname(__file__), "tidb-ca.pem"),
+        "ssl_verify_cert": True,
+        "ssl_verify_identity": True
+    }
 
     SECRET_KEY = os.environ["SECRET_KEY"]
     ADMIN_INVITE_CODE = os.environ.get("ADMIN_INVITE_CODE", "")
