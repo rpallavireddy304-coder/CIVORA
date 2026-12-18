@@ -334,7 +334,58 @@ def error_page(e):
     ), e.code
 
 
+
 # ---------- Authentication ----------
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        email = request.form["email"].strip().lower()
+        password = request.form["password"]
+
+        login_as = request.form.get("login_as", "resident")
+
+        db = get_db()
+        cur = db.cursor(dictionary=True)
+
+        try:
+            cur.execute(
+                "SELECT * FROM users WHERE email = %s",
+                (email,)
+            )
+            user = cur.fetchone()
+        finally:
+            cur.close()
+            db.close()
+
+        if user and check_password_hash(
+            user["password_hash"], password
+        ):
+            if login_as == "admin" and user["role"] != "admin":
+                flash(
+                    "This account does not have admin access. "
+                    "Log in as a resident instead."
+                )
+                return render_template("login.html")
+
+            if login_as == "resident" and user["role"] != "resident":
+                flash("Please log in using the admin option.")
+                return render_template("login.html")
+
+            session.clear()
+            session["user_id"] = user["user_id"]
+            session["name"] = user["name"]
+            session["role"] = user["role"]
+
+            if login_as == "admin":
+                return redirect(url_for("admin_dashboard"))
+
+            return redirect(url_for("home"))
+
+        flash("Wrong email or password.")
+
+    return render_template("login.html")
+
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -372,26 +423,22 @@ def register():
         db = get_db()
         cur = db.cursor()
 
-        cur.execute(
-            "SELECT user_id FROM users WHERE email = %s",
-            (email,)
-        )
-
-        exists = cur.fetchone()
-
-        cur.close()
-        db.close()
+        try:
+            cur.execute(
+                "SELECT user_id FROM users WHERE email = %s",
+                (email,)
+            )
+            exists = cur.fetchone()
+        finally:
+            cur.close()
+            db.close()
 
         if exists:
             flash("That email is already registered.")
             return render_template("register.html")
 
+        # Generate a six-digit demo OTP
         otp = f"{secrets.randbelow(1000000):06d}"
-
-        if not send_otp_email(email, otp):
-            flash("Could not send the verification email. Try again later.")
-            return render_template("register.html")
-
         token = secrets.token_hex(16)
 
         PENDING[token] = {
@@ -425,11 +472,10 @@ def verify_otp():
         session.pop("pending_token", None)
 
         flash("That code expired. Please register again.")
-
         return redirect(url_for("register"))
 
     if request.method == "POST":
-        code = request.form["otp"].strip()
+        code = request.form.get("otp", "").strip()
 
         if hmac.compare_digest(code.encode(), p["otp"].encode()):
             db = get_db()
@@ -451,21 +497,18 @@ def verify_otp():
                 db.commit()
 
             except mysql.connector.IntegrityError:
-                db.close()
-
+                db.rollback()
                 flash("That email is already registered.")
                 return redirect(url_for("login"))
 
             finally:
-                cur.close() if cur else None
-
-            db.close()
+                cur.close()
+                db.close()
 
             PENDING.pop(token, None)
             session.pop("pending_token", None)
 
-            flash("Email verified! Please log in.")
-
+            flash("Demo verification successful! Please log in.")
             return redirect(url_for("login"))
 
         p["tries"] += 1
@@ -475,70 +518,16 @@ def verify_otp():
             session.pop("pending_token", None)
 
             flash("Too many wrong codes. Please register again.")
-
             return redirect(url_for("register"))
 
         flash("Wrong code. Try again.")
 
-    dev_otp = p["otp"] if not EMAIL_ADDRESS else None
-
+    # Display the demo OTP on the verification page
     return render_template(
         "verify_otp.html",
         email=p["email"],
-        dev_otp=dev_otp
+        dev_otp=p["otp"]
     )
-
-
-@app.route("/login", methods=["GET", "POST"])
-def login():
-    if request.method == "POST":
-        email = request.form["email"].strip().lower()
-        password = request.form["password"]
-
-        login_as = request.form.get("login_as", "resident")
-
-        db = get_db()
-        cur = db.cursor(dictionary=True)
-
-        cur.execute(
-            "SELECT * FROM users WHERE email = %s",
-            (email,)
-        )
-
-        user = cur.fetchone()
-
-        cur.close()
-        db.close()
-
-        if user and check_password_hash(
-            user["password_hash"], password
-        ):
-            if login_as == "admin" and user["role"] != "admin":
-                flash(
-                    "This account does not have admin access. "
-                    "Log in as a resident instead."
-                )
-
-                return render_template("login.html")
-
-            if login_as == "resident" and user["role"] != "resident":
-                flash("Please log in using the admin option.")
-                return render_template("login.html")
-
-            session.clear()
-            session["user_id"] = user["user_id"]
-            session["name"] = user["name"]
-            session["role"] = user["role"]
-
-            if login_as == "admin":
-                return redirect(url_for("admin_dashboard"))
-
-            return redirect(url_for("home"))
-
-        flash("Wrong email or password.")
-
-    return render_template("login.html")
-
 
 @app.route("/logout")
 def logout():
