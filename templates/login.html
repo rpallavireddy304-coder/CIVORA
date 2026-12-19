@@ -1,20 +1,98 @@
+
 {% extends "base.html" %}
 {% block content %}
+
+<style>
+    .password-wrap {
+        position: relative;
+        width: 100%;
+    }
+
+    .password-wrap input {
+        width: 100%;
+        box-sizing: border-box;
+        padding-right: 48px;
+    }
+
+    .password-wrap .toggle-password {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: auto;
+        height: auto;
+        margin: 0;
+        padding: 4px;
+        border: none;
+        background: transparent;
+        box-shadow: none;
+        cursor: pointer;
+        font-size: 18px;
+        line-height: 1;
+    }
+</style>
+
 <div class="panel">
     <h2>Log in</h2>
     <p class="sub">Welcome back to CIVORA.</p>
+
     <form method="POST" class="form">
+
         <span class="fieldlabel">Log in as</span>
+
         <div class="roles">
-            <label class="role"><input type="radio" name="login_as" value="resident" checked><span>Resident</span></label>
-            <label class="role"><input type="radio" name="login_as" value="admin"><span>Admin</span></label>
+            <label class="role">
+                <input type="radio" name="login_as" value="resident" checked>
+                <span>Resident</span>
+            </label>
+
+            <label class="role">
+                <input type="radio" name="login_as" value="admin">
+                <span>Admin</span>
+            </label>
         </div>
+
         <label for="email">Email</label>
         <input id="email" type="email" name="email" required>
+
         <label for="password">Password</label>
-        <input id="password" type="password" name="password" required>
+
+        <div class="password-wrap">
+            <input id="password" type="password" name="password" required>
+
+            <button
+                type="button"
+                class="toggle-password"
+                onclick="togglePassword()"
+                aria-label="Show password">
+                👁️
+            </button>
+        </div>
+
         <button type="submit">Log in</button>
     </form>
-    <p class="alt">New here? <a href="{{ url_for('register') }}">Create a resident account</a></p>
+
+    <p class="alt">
+        New here?
+        <a href="{{ url_for('register') }}">Create a resident account</a>
+    </p>
 </div>
+
+<script>
+    function togglePassword() {
+        const password = document.getElementById("password");
+        const eye = document.querySelector(".toggle-password");
+
+        if (password.type === "password") {
+            password.type = "text";
+            eye.textContent = "🙈";
+            eye.setAttribute("aria-label", "Hide password");
+        } else {
+            password.type = "password";
+            eye.textContent = "👁️";
+            eye.setAttribute("aria-label", "Show password");
+        }
+    }
+</script>
+
 {% endblock %}
