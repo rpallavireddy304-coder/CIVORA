@@ -51,22 +51,11 @@
         {% endif %}
 
         <label for="title">Title</label>
-        <input
-            id="title"
-            type="text"
-            name="title"
-            maxlength="150"
-            value="{{ f.title }}"
-            required
-        >
+        <input id="title" type="text" name="title" maxlength="150"
+               value="{{ f.title }}" required>
 
         <label for="description">What's the problem?</label>
-        <textarea
-            id="description"
-            name="description"
-            rows="5"
-            required
-        >{{ f.description }}</textarea>
+        <textarea id="description" name="description" rows="5" required>{{ f.description }}</textarea>
 
         <div class="row">
             <div>
@@ -104,10 +93,9 @@
         <label>Pin the exact issue location</label>
         <p class="sub">
             Search for an area, use your current location, or click the map.
-            You can drag the marker to adjust it.
+            Drag the marker to adjust it.
         </p>
 
-        <!-- Map search -->
         <div style="display:flex; gap:8px; margin:12px 0; flex-wrap:wrap;">
             <input
                 type="search"
@@ -115,20 +103,22 @@
                 placeholder="Search street, area or landmark..."
                 style="flex:1; min-width:180px;"
             >
-            <button type="button" id="searchButton">
-                Search
-            </button>
+            <button type="button" id="searchButton">Search</button>
         </div>
 
-        <button type="button" id="gpsButton">
-            📍 Use my current location
-        </button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="gpsButton">
+                📍 Use my current location
+            </button>
+            <button type="button" id="shareLocationButton">
+                ↗ Share location
+            </button>
+        </div>
 
         <p id="mapMessage" class="sub" role="status" aria-live="polite">
             Search for a place or click on the map to select a location.
         </p>
 
-        <!-- Map -->
         <div
             id="issueMap"
             style="
@@ -141,31 +131,18 @@
             "
         ></div>
 
-        <input
-            type="hidden"
-            name="latitude"
-            id="latitude"
-            value="{{ f.get('latitude', '') }}"
-        >
+        <input type="hidden" name="latitude" id="latitude"
+               value="{{ f.get('latitude', '') }}">
 
-        <input
-            type="hidden"
-            name="longitude"
-            id="longitude"
-            value="{{ f.get('longitude', '') }}"
-        >
+        <input type="hidden" name="longitude" id="longitude"
+               value="{{ f.get('longitude', '') }}">
 
         <p id="coordinateDisplay" class="sub">
             No map location selected yet.
         </p>
 
         <label for="photo">Photo (optional, up to 2 MB)</label>
-        <input
-            id="photo"
-            type="file"
-            name="photo"
-            accept="image/*"
-        >
+        <input id="photo" type="file" name="photo" accept="image/*">
 
         <button type="submit">
             {% if similar %}
@@ -178,7 +155,6 @@
     </form>
 </div>
 
-<!-- Leaflet -->
 <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -197,30 +173,27 @@ document.addEventListener("DOMContentLoaded", function () {
     const locationInput = document.getElementById("location");
 
     if (!mapElement || typeof L === "undefined") {
-        message.textContent =
-            "Map could not load. Check your internet connection.";
+        message.textContent = "Map could not load. Check your internet connection.";
         return;
     }
 
-    // Default map view
     const defaultLat = 12.9716;
     const defaultLng = 77.5946;
 
-    const map = L.map("issueMap", {
-        zoomControl: true
-    }).setView([defaultLat, defaultLng], 13);
+    const map = L.map("issueMap").setView(
+        [defaultLat, defaultLng], 13
+    );
 
-    // Clear road map
+    // OpenStreetMap road layer with street names
     const roadLayer = L.tileLayer(
-        "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
         {
-            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-            subdomains: "abcd",
-            maxZoom: 20
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19
         }
     );
 
-    // Satellite imagery
+    // Satellite layer
     const satelliteLayer = L.tileLayer(
         "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         {
@@ -231,22 +204,72 @@ document.addEventListener("DOMContentLoaded", function () {
 
     roadLayer.addTo(map);
 
-    // Map and satellite switch
     L.control.layers(
         {
             "Road map": roadLayer,
             "Satellite": satelliteLayer
-        },
-        null,
-        {
-            position: "topright"
         }
     ).addTo(map);
 
     let marker = null;
+    let accuracyCircle = null;
+    let addressTimer = null;
+    let addressController = null;
 
-    // Set marker and save coordinates
-    function selectLocation(lat, lng) {
+    // Convert coordinates into a readable address
+    function getAddress(lat, lng) {
+
+        clearTimeout(addressTimer);
+
+        if (addressController) {
+            addressController.abort();
+        }
+
+        addressTimer = setTimeout(async function () {
+
+            const controller = new AbortController();
+            addressController = controller;
+
+            try {
+                message.textContent = "Finding street and landmark...";
+
+                const response = await fetch(
+                    "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" +
+                    encodeURIComponent(lat) +
+                    "&lon=" +
+                    encodeURIComponent(lng) +
+                    "&zoom=18&addressdetails=1",
+                    { signal: controller.signal }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Address lookup failed");
+                }
+
+                const data = await response.json();
+
+                if (controller !== addressController) return;
+
+                if (data.display_name) {
+                    locationInput.value = data.display_name;
+                    message.textContent = "Address detected successfully.";
+                } else {
+                    message.textContent =
+                        "Address unavailable. You can enter it manually.";
+                }
+
+            } catch (error) {
+                if (error.name !== "AbortError") {
+                    message.textContent =
+                        "Could not detect the address. Enter it manually.";
+                }
+            }
+
+        }, 1200);
+    }
+
+    // Select location and save coordinates
+    function selectLocation(lat, lng, options = {}) {
 
         if (
             !Number.isFinite(lat) ||
@@ -269,10 +292,7 @@ document.addEventListener("DOMContentLoaded", function () {
             marker.on("dragend", function (event) {
                 const position = event.target.getLatLng();
 
-                selectLocation(
-                    position.lat,
-                    position.lng
-                );
+                selectLocation(position.lat, position.lng);
             });
         }
 
@@ -283,19 +303,39 @@ document.addEventListener("DOMContentLoaded", function () {
             "Selected coordinates: " +
             lat.toFixed(6) + ", " + lng.toFixed(6);
 
-        message.textContent = "Location selected successfully.";
+        // Show GPS accuracy circle when accuracy is provided
+        if (options.accuracy !== undefined) {
 
+            if (accuracyCircle) {
+                map.removeLayer(accuracyCircle);
+            }
+
+            accuracyCircle = L.circle([lat, lng], {
+                radius: options.accuracy,
+                color: "#8b6cff",
+                fillColor: "#8b6cff",
+                fillOpacity: 0.12,
+                weight: 2
+            }).addTo(map);
+
+        } else if (accuracyCircle) {
+            map.removeLayer(accuracyCircle);
+            accuracyCircle = null;
+        }
+
+        if (options.reverseGeocode !== false) {
+            getAddress(lat, lng);
+        } else {
+            message.textContent = "Location selected successfully.";
+        }
     }
 
-    // Manual map click
+    // Click anywhere on map to select location
     map.on("click", function (event) {
-        selectLocation(
-            event.latlng.lat,
-            event.latlng.lng
-        );
+        selectLocation(event.latlng.lat, event.latlng.lng);
     });
 
-    // Search for an area or landmark
+    // Search for a street or landmark
     async function searchLocation() {
 
         const query = document.getElementById("mapSearch").value.trim();
@@ -316,14 +356,13 @@ document.addEventListener("DOMContentLoaded", function () {
             );
 
             if (!response.ok) {
-                throw new Error("Search request failed");
+                throw new Error("Search failed");
             }
 
             const data = await response.json();
 
             if (!data.features || data.features.length === 0) {
-                message.textContent =
-                    "Location not found. Try another search.";
+                message.textContent = "Location not found. Try another search.";
                 return;
             }
 
@@ -332,10 +371,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const lng = coordinates[0];
             const lat = coordinates[1];
-
-            map.setView([lat, lng], 17);
-
-            selectLocation(lat, lng);
 
             const props = result.properties || {};
 
@@ -350,25 +385,27 @@ document.addEventListener("DOMContentLoaded", function () {
                 locationInput.value = [...new Set(address)].join(", ");
             }
 
+            map.setView([lat, lng], 17);
+
+            selectLocation(lat, lng, {
+                reverseGeocode: false
+            });
+
             message.textContent =
                 "Found: " + (address.join(", ") || query);
 
         } catch (error) {
-
             message.textContent =
                 "Could not search right now. Try again or select manually.";
-
         }
     }
 
     document.getElementById("searchButton").addEventListener(
-        "click",
-        searchLocation
+        "click", searchLocation
     );
 
     document.getElementById("mapSearch").addEventListener(
-        "keydown",
-        function (event) {
+        "keydown", function (event) {
             if (event.key === "Enter") {
                 event.preventDefault();
                 searchLocation();
@@ -376,10 +413,9 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     );
 
-    // GPS location
+    // Detect current GPS location
     document.getElementById("gpsButton").addEventListener(
-        "click",
-        function () {
+        "click", function () {
 
             if (!navigator.geolocation) {
                 message.textContent =
@@ -387,20 +423,21 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
 
-            message.textContent =
-                "Requesting location permission...";
+            message.textContent = "Requesting location permission...";
 
             navigator.geolocation.getCurrentPosition(
+
                 function (position) {
 
                     const lat = position.coords.latitude;
                     const lng = position.coords.longitude;
+                    const accuracy = position.coords.accuracy;
 
                     map.setView([lat, lng], 18);
-                    selectLocation(lat, lng);
 
-                    message.textContent =
-                        "Your current location has been selected.";
+                    selectLocation(lat, lng, {
+                        accuracy: accuracy
+                    });
 
                 },
 
@@ -413,8 +450,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     };
 
                     message.textContent =
-                        errors[error.code] ||
-                        "Could not detect location.";
+                        errors[error.code] || "Could not detect location.";
 
                 },
 
@@ -427,7 +463,52 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     );
 
-    // Restore previously selected coordinates
+    // Share selected location
+    document.getElementById("shareLocationButton").addEventListener(
+        "click", async function () {
+
+            const lat = latitudeInput.value;
+            const lng = longitudeInput.value;
+
+            if (!lat || !lng) {
+                message.textContent =
+                    "Select a location on the map before sharing.";
+                return;
+            }
+
+            const mapsUrl =
+                "https://www.google.com/maps?q=" +
+                encodeURIComponent(lat + "," + lng);
+
+            const shareData = {
+                title: "CIVORA issue location",
+                text: "Location selected for a CIVORA report:",
+                url: mapsUrl
+            };
+
+            try {
+
+                if (navigator.share) {
+                    await navigator.share(shareData);
+                    message.textContent = "Location shared.";
+                } else if (navigator.clipboard) {
+                    await navigator.clipboard.writeText(mapsUrl);
+                    message.textContent =
+                        "Google Maps location link copied.";
+                } else {
+                    window.prompt("Copy this location link:", mapsUrl);
+                }
+
+            } catch (error) {
+                if (error.name !== "AbortError") {
+                    message.textContent =
+                        "Unable to share. Please try again.";
+                }
+            }
+        }
+    );
+
+    // Restore previously selected coordinates without overwriting address
     const oldLat = Number(latitudeInput.value);
     const oldLng = Number(longitudeInput.value);
 
@@ -440,7 +521,10 @@ document.addEventListener("DOMContentLoaded", function () {
         oldLng >= -180 && oldLng <= 180
     ) {
         map.setView([oldLat, oldLng], 17);
-        selectLocation(oldLat, oldLng);
+
+        selectLocation(oldLat, oldLng, {
+            reverseGeocode: false
+        });
     }
 
     setTimeout(function () {
