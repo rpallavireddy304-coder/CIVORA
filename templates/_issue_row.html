@@ -5,7 +5,7 @@
 
     <a class="thumb" href="{{ url_for('suggestion_details', sid=s.suggestion_id) }}">
         {% if s.photo %}
-            <img src="{{ url_for('static', filename='uploads/' ~ s.photo) }}" alt="">
+            <img src="{{ s.photo if s.photo.startswith('http') else url_for('static', filename='uploads/' ~ s.photo) }}" alt="">
         {% else %}
             <span class="ph tone-{{ meta[1] }}">
                 {{ icon(meta[0], 'ic-lg') }}

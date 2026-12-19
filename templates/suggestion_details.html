@@ -32,7 +32,7 @@
 
     {% if s.photo %}
         <img
-            src="{{ url_for('static', filename='uploads/' ~ s.photo) }}"
+            src="{{ s.photo if s.photo.startswith('http') else url_for('static', filename='uploads/' ~ s.photo) }}"
             alt="Photo of the reported problem"
             class="photo"
         >

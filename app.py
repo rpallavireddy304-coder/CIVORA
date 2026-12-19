@@ -1,4 +1,3 @@
-
 import os
 import uuid
 import hmac
@@ -15,6 +14,8 @@ from flask import (
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 import mysql.connector
+import cloudinary
+import cloudinary.uploader
 
 try:
     from config import (
@@ -53,6 +54,13 @@ from services.ui import (
 
 app = Flask(__name__)
 app.secret_key = SECRET_KEY
+
+# ---------- Cloudinary Configuration ----------
+
+cloudinary.config(
+    cloudinary_url=os.environ.get("CLOUDINARY_URL"),
+    secure=True
+)
 
 
 # ---------- Settings ----------
@@ -127,7 +135,6 @@ def admin_required(f):
     return wrapper
 
 
-
 def resident_required(f):
     """Allow only resident accounts to perform citizen actions."""
     @wraps(f)
@@ -137,9 +144,8 @@ def resident_required(f):
             return redirect(url_for("login"))
 
         if session.get("role") != "resident":
-            flash(
-                "This feature is available only to resident accounts."
-            )
+            flash("This feature is available only to resident accounts.")
+
             if session.get("role") == "admin":
                 return redirect(url_for("admin_dashboard"))
 
@@ -148,7 +154,6 @@ def resident_required(f):
         return f(*args, **kwargs)
 
     return wrapper
-
 
 
 @app.context_processor
@@ -334,7 +339,6 @@ def error_page(e):
     ), e.code
 
 
-
 # ---------- Authentication ----------
 
 @app.route("/login", methods=["GET", "POST"])
@@ -358,9 +362,7 @@ def login():
             cur.close()
             db.close()
 
-        if user and check_password_hash(
-            user["password_hash"], password
-        ):
+        if user and check_password_hash(user["password_hash"], password):
             if login_as == "admin" and user["role"] != "admin":
                 flash(
                     "This account does not have admin access. "
@@ -528,6 +530,7 @@ def verify_otp():
         email=p["email"],
         dev_otp=p["otp"]
     )
+
 
 @app.route("/logout")
 def logout():
@@ -930,7 +933,7 @@ def submit():
         danger = request.form["danger_level"]
         location = request.form["location"].strip()
 
-        # ---------- NEW: Read map coordinates ----------
+        # ---------- Read map coordinates ----------
 
         latitude_raw = request.form.get("latitude", "").strip()
         longitude_raw = request.form.get("longitude", "").strip()
@@ -969,7 +972,7 @@ def submit():
                     form=request.form
                 )
 
-        # ---------- Existing form validation ----------
+        # ---------- Form validation ----------
 
         if (
             not title
@@ -986,7 +989,7 @@ def submit():
                 form=request.form
             )
 
-        # ---------- Existing duplicate check ----------
+        # ---------- Duplicate check ----------
 
         if request.form.get("confirm") != "1":
             db = get_db()
@@ -1011,7 +1014,7 @@ def submit():
                     similar=similar
                 )
 
-        # ---------- Existing photo upload ----------
+        # ---------- Cloudinary Photo Upload ----------
 
         photo_name = None
         file = request.files.get("photo")
@@ -1024,9 +1027,7 @@ def submit():
             )
 
             if ext not in ALLOWED_EXT:
-                flash(
-                    "Only png, jpg, jpeg or gif images are allowed."
-                )
+                flash("Only png, jpg, jpeg or gif images are allowed.")
 
                 return render_template(
                     "submit_suggestion.html",
@@ -1034,16 +1035,27 @@ def submit():
                     form=request.form
                 )
 
-            photo_name = uuid.uuid4().hex + "." + ext
-
-            file.save(
-                os.path.join(
-                    app.config["UPLOAD_FOLDER"],
-                    photo_name
+            try:
+                result = cloudinary.uploader.upload(
+                    file,
+                    folder="civora",
+                    resource_type="image"
                 )
-            )
 
-        # ---------- NEW: Save coordinates in MySQL ----------
+                photo_name = result["secure_url"]
+
+            except Exception:
+                app.logger.exception("Cloudinary photo upload failed.")
+
+                flash("Photo upload failed. Please try again.")
+
+                return render_template(
+                    "submit_suggestion.html",
+                    categories=CATEGORIES,
+                    form=request.form
+                )
+
+        # ---------- Save the suggestion in MySQL ----------
 
         db = get_db()
         cur = db.cursor()
@@ -1177,9 +1189,7 @@ def feedback(sid):
             abort(404)
 
         if row[0] != "Resolved":
-            flash(
-                "Feedback opens once an issue is marked resolved."
-            )
+            flash("Feedback opens once an issue is marked resolved.")
 
             return redirect(
                 url_for("suggestion_details", sid=sid)
