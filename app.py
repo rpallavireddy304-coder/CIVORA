@@ -75,6 +75,31 @@ os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 ALLOWED_EXT = {"png", "jpg", "jpeg", "gif"}
 
 CATEGORIES = list(CATEGORY_META)
+DEPARTMENT_MAP = {
+    "Roads & Transport":
+        "BBMP – Engineering Department",
+
+    "Sanitation & Cleanliness":
+        "BBMP – Solid Waste Management Department",
+
+    "Street Lights":
+        "BBMP – Electrical Department",
+
+    "Water Supply":
+        "BWSSB – Water Supply Department",
+
+    "Public Safety":
+        "Manual Review – Relevant Safety Authority",
+
+    "Construction & Buildings":
+        "BBMP – Town Planning Department",
+
+    "BBMP / Civic Services":
+        "Manual Review – Relevant BBMP Department",
+
+    "Others":
+        "Manual Review – Relevant Authority",
+}
 
 TILES = [
     "Roads & Transport",
@@ -82,6 +107,8 @@ TILES = [
     "Street Lights",
     "Water Supply",
     "Public Safety",
+    "Construction & Buildings",
+    "BBMP / Civic Services",
     "Others"
 ]
 
@@ -930,6 +957,10 @@ def submit():
         title = request.form["title"].strip()
         description = request.form["description"].strip()
         category = request.form["category"]
+        department = DEPARTMENT_MAP.get(
+              category,
+               "General Civic Services Department"
+        )
         danger = request.form["danger_level"]
         location = request.form["location"].strip()
 
@@ -1063,14 +1094,15 @@ def submit():
         try:
             cur.execute(
                 """INSERT INTO suggestions
-                   (user_id, title, description, category,
+                   (user_id, title, description, category,department,
                     danger_level, location, photo, latitude, longitude)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s,%s)""",
                 (
                     session["user_id"],
                     title,
                     description,
                     category,
+                    department,
                     int(danger),
                     location,
                     photo_name,
@@ -1099,7 +1131,10 @@ def submit():
             cur.close()
             db.close()
 
-        flash("Issue submitted. Thank you!")
+        flash(
+            f"Issue submitted successfully! "
+            f"Your complaint has been forwarded to the {department}."
+        )
 
         return redirect(url_for("suggestions"))
 

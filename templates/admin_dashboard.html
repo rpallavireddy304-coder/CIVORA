@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 {% block content %}
 <div class="page-head">
@@ -21,7 +22,16 @@
     <div class="tablewrap">
         <table class="grid">
             <thead>
-                <tr><th>Priority</th><th>Issue</th><th>Votes</th><th>Danger</th><th>Status</th><th>Residents say</th><th>Update status</th></tr>
+                <tr>
+                    <th>Priority</th>
+                    <th>Issue</th>
+                    <th>Assigned Department</th>
+                    <th>Votes</th>
+                    <th>Danger</th>
+                    <th>Status</th>
+                    <th>Residents say</th>
+                    <th>Update status</th>
+                </tr>
             </thead>
             <tbody>
             {% for s in rows %}
@@ -30,6 +40,9 @@
                     <td>
                         <a href="{{ url_for('suggestion_details', sid=s.suggestion_id) }}"><strong>{{ s.title }}</strong></a>
                         <div class="meta"><span>{{ s.location }}</span><span>{{ s.created_at|timeago }}</span></div>
+                    </td>
+                    <td>
+                        <strong>{{ s.department or "Not assigned" }}</strong>
                     </td>
                     <td>{{ s.votes }}</td>
                     <td><span class="dg d{{ s.danger_level }}">{{ DANGER[s.danger_level] }}</span></td>
@@ -53,7 +66,7 @@
                     </td>
                 </tr>
             {% else %}
-                <tr><td colspan="7" class="empty-cell">No issues in this view.</td></tr>
+                <tr><td colspan="8" class="empty-cell">No issues in this view.</td></tr>
             {% endfor %}
             </tbody>
         </table>

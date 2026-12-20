@@ -173,27 +173,35 @@ document.addEventListener("DOMContentLoaded", function () {
     const locationInput = document.getElementById("location");
 
     if (!mapElement || typeof L === "undefined") {
-        message.textContent = "Map could not load. Check your internet connection.";
+        if (message) {
+            message.textContent =
+                "Map could not load. Check your internet connection.";
+        }
         return;
     }
 
+    // Default map view: Bengaluru
     const defaultLat = 12.9716;
     const defaultLng = 77.5946;
 
-    const map = L.map("issueMap").setView(
-        [defaultLat, defaultLng], 13
-    );
+    const map = L.map("issueMap", {
+        zoomControl: true,
+        scrollWheelZoom: true
+    }).setView([defaultLat, defaultLng], 13);
 
-    // OpenStreetMap road layer with street names
+    // Free OpenStreetMap road layer - no API key
     const roadLayer = L.tileLayer(
-        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
         {
-            attribution: '&copy; OpenStreetMap contributors',
-            maxZoom: 19
+           attribution:
+            "Sources: Esri, HERE, Garmin, USGS, Intermap, " +
+            "INCREMENT P, NRCan, Esri Japan, METI, Esri China, " +
+            "and the GIS User Community",
+        maxZoom: 19
         }
     );
 
-    // Satellite layer
+    // Satellite imagery
     const satelliteLayer = L.tileLayer(
         "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         {
@@ -204,12 +212,28 @@ document.addEventListener("DOMContentLoaded", function () {
 
     roadLayer.addTo(map);
 
+    // Map type selector
     L.control.layers(
         {
             "Road map": roadLayer,
             "Satellite": satelliteLayer
+        },
+        null,
+        {
+            position: "topright"
         }
     ).addTo(map);
+
+    // Map tile error handling
+    roadLayer.on("tileerror", function () {
+        message.textContent =
+            "Some road map tiles could not load. Check your connection.";
+    });
+
+    satelliteLayer.on("tileerror", function () {
+        message.textContent =
+            "Some satellite tiles could not load.";
+    });
 
     let marker = null;
     let accuracyCircle = null;
@@ -231,7 +255,9 @@ document.addEventListener("DOMContentLoaded", function () {
             addressController = controller;
 
             try {
-                message.textContent = "Finding street and landmark...";
+
+                message.textContent =
+                    "Finding street and landmark...";
 
                 const response = await fetch(
                     "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" +
@@ -251,17 +277,23 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (controller !== addressController) return;
 
                 if (data.display_name) {
+
                     locationInput.value = data.display_name;
-                    message.textContent = "Address detected successfully.";
-                } else {
+
                     message.textContent =
-                        "Address unavailable. You can enter it manually.";
+                        "Address detected successfully.";
+
+                } else {
+
+                    message.textContent =
+                        "Address unavailable. Enter it manually.";
                 }
 
             } catch (error) {
+
                 if (error.name !== "AbortError") {
                     message.textContent =
-                        "Could not detect the address. Enter it manually.";
+                        "Could not detect address. Enter it manually.";
                 }
             }
 
@@ -282,17 +314,24 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         if (marker) {
+
             marker.setLatLng([lat, lng]);
+
         } else {
+
             marker = L.marker(
                 [lat, lng],
                 { draggable: true }
             ).addTo(map);
 
             marker.on("dragend", function (event) {
+
                 const position = event.target.getLatLng();
 
-                selectLocation(position.lat, position.lng);
+                selectLocation(
+                    position.lat,
+                    position.lng
+                );
             });
         }
 
@@ -303,7 +342,7 @@ document.addEventListener("DOMContentLoaded", function () {
             "Selected coordinates: " +
             lat.toFixed(6) + ", " + lng.toFixed(6);
 
-        // Show GPS accuracy circle when accuracy is provided
+        // GPS accuracy circle
         if (options.accuracy !== undefined) {
 
             if (accuracyCircle) {
@@ -319,6 +358,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }).addTo(map);
 
         } else if (accuracyCircle) {
+
             map.removeLayer(accuracyCircle);
             accuracyCircle = null;
         }
@@ -326,22 +366,29 @@ document.addEventListener("DOMContentLoaded", function () {
         if (options.reverseGeocode !== false) {
             getAddress(lat, lng);
         } else {
-            message.textContent = "Location selected successfully.";
+            message.textContent =
+                "Location selected successfully.";
         }
     }
 
-    // Click anywhere on map to select location
+    // Select location by clicking the map
     map.on("click", function (event) {
-        selectLocation(event.latlng.lat, event.latlng.lng);
+
+        selectLocation(
+            event.latlng.lat,
+            event.latlng.lng
+        );
     });
 
-    // Search for a street or landmark
+    // Search street, area or landmark
     async function searchLocation() {
 
-        const query = document.getElementById("mapSearch").value.trim();
+        const query =
+            document.getElementById("mapSearch").value.trim();
 
         if (!query) {
-            message.textContent = "Enter a location to search.";
+            message.textContent =
+                "Enter a location to search.";
             return;
         }
 
@@ -362,7 +409,8 @@ document.addEventListener("DOMContentLoaded", function () {
             const data = await response.json();
 
             if (!data.features || data.features.length === 0) {
-                message.textContent = "Location not found. Try another search.";
+                message.textContent =
+                    "Location not found. Try another search.";
                 return;
             }
 
@@ -382,7 +430,8 @@ document.addEventListener("DOMContentLoaded", function () {
             ].filter(Boolean);
 
             if (address.length > 0) {
-                locationInput.value = [...new Set(address)].join(", ");
+                locationInput.value =
+                    [...new Set(address)].join(", ");
             }
 
             map.setView([lat, lng], 17);
@@ -395,17 +444,21 @@ document.addEventListener("DOMContentLoaded", function () {
                 "Found: " + (address.join(", ") || query);
 
         } catch (error) {
+
             message.textContent =
                 "Could not search right now. Try again or select manually.";
         }
     }
 
     document.getElementById("searchButton").addEventListener(
-        "click", searchLocation
+        "click",
+        searchLocation
     );
 
     document.getElementById("mapSearch").addEventListener(
-        "keydown", function (event) {
+        "keydown",
+        function (event) {
+
             if (event.key === "Enter") {
                 event.preventDefault();
                 searchLocation();
@@ -415,7 +468,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Detect current GPS location
     document.getElementById("gpsButton").addEventListener(
-        "click", function () {
+        "click",
+        function () {
 
             if (!navigator.geolocation) {
                 message.textContent =
@@ -423,7 +477,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
 
-            message.textContent = "Requesting location permission...";
+            message.textContent =
+                "Requesting location permission...";
 
             navigator.geolocation.getCurrentPosition(
 
@@ -438,7 +493,6 @@ document.addEventListener("DOMContentLoaded", function () {
                     selectLocation(lat, lng, {
                         accuracy: accuracy
                     });
-
                 },
 
                 function (error) {
@@ -450,8 +504,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     };
 
                     message.textContent =
-                        errors[error.code] || "Could not detect location.";
-
+                        errors[error.code] ||
+                        "Could not detect location.";
                 },
 
                 {
@@ -465,14 +519,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Share selected location
     document.getElementById("shareLocationButton").addEventListener(
-        "click", async function () {
+        "click",
+        async function () {
 
             const lat = latitudeInput.value;
             const lng = longitudeInput.value;
 
             if (!lat || !lng) {
                 message.textContent =
-                    "Select a location on the map before sharing.";
+                    "Select a location before sharing.";
                 return;
             }
 
@@ -489,17 +544,28 @@ document.addEventListener("DOMContentLoaded", function () {
             try {
 
                 if (navigator.share) {
+
                     await navigator.share(shareData);
+
                     message.textContent = "Location shared.";
+
                 } else if (navigator.clipboard) {
+
                     await navigator.clipboard.writeText(mapsUrl);
+
                     message.textContent =
                         "Google Maps location link copied.";
+
                 } else {
-                    window.prompt("Copy this location link:", mapsUrl);
+
+                    window.prompt(
+                        "Copy this location link:",
+                        mapsUrl
+                    );
                 }
 
             } catch (error) {
+
                 if (error.name !== "AbortError") {
                     message.textContent =
                         "Unable to share. Please try again.";
@@ -508,7 +574,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     );
 
-    // Restore previously selected coordinates without overwriting address
+    // Restore previously selected coordinates
     const oldLat = Number(latitudeInput.value);
     const oldLng = Number(longitudeInput.value);
 
@@ -520,6 +586,7 @@ document.addEventListener("DOMContentLoaded", function () {
         oldLat >= -90 && oldLat <= 90 &&
         oldLng >= -180 && oldLng <= 180
     ) {
+
         map.setView([oldLat, oldLng], 17);
 
         selectLocation(oldLat, oldLng, {
@@ -527,6 +594,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
+    // Refresh map dimensions after rendering
     setTimeout(function () {
         map.invalidateSize();
     }, 300);
